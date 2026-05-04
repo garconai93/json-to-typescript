@@ -1,242 +1,619 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Code Diff Highlighter — Character-Level Code Comparison</title>
-  <meta name="description" content="Visual code diff tool with character-level highlighting, syntax highlighting for 20+ languages, and multiple diff algorithms.">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root { --bg-primary: #0d1117; --bg-secondary: #161b22; --bg-tertiary: #21262d; --border: #30363d; --text-primary: #e6edf3; --text-secondary: #8b949e; --accent: #58a6ff; --added: #238636; --added-bg: rgba(35,134,54,0.15); --removed: #da3633; --removed-bg: rgba(218,54,51,0.15); --changed: #d29922; --changed-bg: rgba(210,153,34,0.15); }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; line-height: 1.6; }
-    header { background: var(--bg-secondary); border-bottom: 1px solid var(--border); padding: 1rem 2rem; position: sticky; top: 0; z-index: 100; }
-    .header-content { max-width: 1400px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
-    .logo { display: flex; align-items: center; gap: 0.75rem; }
-    .logo-icon { font-size: 1.75rem; }
-    h1 { font-size: 1.5rem; font-weight: 600; }
-    .controls { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-    .control-group { display: flex; align-items: center; gap: 0.5rem; }
-    label { font-size: 0.875rem; color: var(--text-secondary); }
-    select, button { background: var(--bg-tertiary); border: 1px solid var(--border); color: var(--text-primary); padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.875rem; cursor: pointer; transition: border-color 0.2s; }
-    select:hover, button:hover { border-color: var(--accent); }
-    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
-    button.primary:hover { background: #79b8ff; }
-    main { max-width: 1400px; margin: 0 auto; padding: 1.5rem 2rem; }
-    .editor-section { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
-    .editor-panel { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-    .editor-header { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: var(--bg-tertiary); border-bottom: 1px solid var(--border); }
-    .editor-title { font-size: 0.875rem; font-weight: 500; display: flex; align-items: center; gap: 0.5rem; }
-    .lang-select { background: transparent; border: none; color: var(--accent); font-size: 0.75rem; cursor: pointer; padding: 0.25rem 0.5rem; border-radius: 4px; }
-    .lang-select:hover { background: var(--bg-secondary); }
-    textarea { width: 100%; min-height: 300px; padding: 1rem; background: var(--bg-primary); border: none; color: var(--text-primary); font-family: 'Fira Code', 'JetBrains Mono', 'Monaco', 'Consolas', monospace; font-size: 0.875rem; line-height: 1.5; resize: vertical; outline: none; }
-    textarea::placeholder { color: var(--text-secondary); }
-    .actions { display: flex; gap: 0.75rem; justify-content: center; margin-bottom: 1.5rem; }
-    .stats-panel { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.5rem; display: flex; align-items: center; justify-content: center; gap: 2rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
-    .stat { display: flex; align-items: center; gap: 0.5rem; }
-    .stat-icon { font-size: 1.25rem; }
-    .stat-value { font-size: 1.5rem; font-weight: 600; font-family: 'Fira Code', monospace; }
-    .stat-label { font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
-    .stat.added .stat-value { color: #3fb950; }
-    .stat.removed .stat-value { color: #f85149; }
-    .stat.changed .stat-value { color: var(--changed); }
-    .stat.similarity .stat-value { color: var(--accent); }
-    .diff-section { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: none; }
-    .diff-header { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: var(--bg-tertiary); border-bottom: 1px solid var(--border); }
-    .diff-title { font-size: 0.875rem; font-weight: 500; }
-    .diff-container { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
-    .diff-panel { overflow: auto; max-height: 600px; }
-    .diff-panel:first-child { border-right: 1px solid var(--border); }
-    .diff-line { display: flex; font-family: 'Fira Code', 'JetBrains Mono', 'Monaco', 'Consolas', monospace; font-size: 0.8125rem; line-height: 1.6; min-height: 1.6em; }
-    .line-number { min-width: 3rem; padding: 0 0.75rem; text-align: right; color: var(--text-secondary); background: var(--bg-tertiary); user-select: none; border-right: 1px solid var(--border); }
-    .line-content { flex: 1; padding: 0 1rem; white-space: pre-wrap; word-break: break-all; }
-    .diff-line.added { background: var(--added-bg); }
-    .diff-line.added .line-number { background: var(--added); color: #fff; }
-    .diff-line.removed { background: var(--removed-bg); }
-    .diff-line.removed .line-number { background: var(--removed); color: #fff; }
-    .diff-line.changed { background: var(--changed-bg); }
-    .diff-line.changed .line-number { background: var(--changed); color: #fff; }
-    .char-added { background: rgba(63,185,80,0.4); border-radius: 2px; }
-    .char-removed { background: rgba(248,81,73,0.4); border-radius: 2px; text-decoration: line-through; }
-    .char-changed { background: rgba(210,153,34,0.4); border-radius: 2px; }
-    .output-section { margin-top: 1.5rem; display: none; }
-    .output-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
-    .output-tab { padding: 0.5rem 1rem; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 6px; color: var(--text-secondary); cursor: pointer; transition: all 0.2s; }
-    .output-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .output-content { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; display: none; }
-    .output-content.active { display: block; }
-    .output-content pre { background: var(--bg-primary); padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.75rem; max-height: 400px; }
-    .output-content code { font-family: 'Fira Code', monospace; }
-    .embed-code { width: 100%; min-height: 150px; background: var(--bg-primary); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; color: var(--text-primary); font-family: 'Fira Code', monospace; font-size: 0.75rem; resize: vertical; }
-    footer { text-align: center; padding: 2rem; color: var(--text-secondary); font-size: 0.875rem; border-top: 1px solid var(--border); margin-top: 2rem; }
-    footer a { color: var(--accent); text-decoration: none; }
-    footer a:hover { text-decoration: underline; }
-    @media (max-width: 900px) { .editor-section, .diff-container { grid-template-columns: 1fr; } .diff-panel:first-child { border-right: none; border-bottom: 1px solid var(--border); } .stats-panel { gap: 1rem; } }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON → TypeScript Interface Converter</title>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --panel: #1a1a2e;
+    --border: #2d2d44;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --green: #10b981;
+    --red: #ef4444;
+    --code-bg: #0d1117;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  header h1 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header .badge {
+    font-size: 0.7rem;
+    background: var(--accent);
+    color: #fff;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+  }
+  .ad-banner {
+    background: var(--panel);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.75rem;
+    flex-shrink: 0;
+  }
+  .ad-banner span { color: var(--accent2); font-weight: 600; }
+  .main-layout {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    flex: 1;
+    overflow: hidden;
+  }
+  .converter-area {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex: 1;
+    overflow: hidden;
+    gap: 0;
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .panel-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .panel textarea {
+    flex: 1;
+    background: var(--code-bg);
+    color: var(--text);
+    border: none;
+    outline: none;
+    resize: none;
+    padding: 16px;
+    font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    tab-size: 2;
+    overflow: auto;
+  }
+  .panel textarea::placeholder { color: var(--muted); }
+  .output-wrapper {
+    flex: 1;
+    overflow: auto;
+    background: var(--code-bg);
+    padding: 16px;
+    font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    white-space: pre;
+    position: relative;
+  }
+  .options-bar {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+  .option-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .option-group label {
+    font-size: 0.78rem;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    background: var(--border);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+  .toggle.active { background: var(--accent); }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s;
+  }
+  .toggle.active::after { transform: translateX(16px); }
+  select.option-select {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    outline: none;
+  }
+  select.option-select:focus { border-color: var(--accent); }
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    white-space: nowrap;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn.green { background: var(--green); }
+  .btn.outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn.outline:hover { border-color: var(--accent); color: var(--accent); }
+  .error-msg {
+    color: var(--red);
+    font-size: 0.78rem;
+    padding: 8px 16px;
+    background: rgba(239,68,68,0.1);
+    border-top: 1px solid rgba(239,68,68,0.3);
+    flex-shrink: 0;
+    display: none;
+  }
+  .error-msg.show { display: block; }
+  /* Syntax highlighting */
+  .kwd { color: #ff79c6; }
+  .typ { color: #8be9fd; }
+  .str { color: #f1fa8c; }
+  .num { color: #bd93f9; }
+  .bool { color: #ff79c6; }
+  .com { color: #6272a4; }
+  .prop { color: #50fa7b; }
+  .op { color: #f8f8f2; }
+  .null { color: #ff79c6; }
+  /* sidebar */
+  .sidebar {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .sidebar-section {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-section h3 {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .ebook-card {
+    background: rgba(124,58,237,0.1);
+    border: 1px solid rgba(124,58,237,0.3);
+    border-radius: 8px;
+    padding: 12px;
+    text-decoration: none;
+    color: var(--text);
+    display: block;
+    transition: border-color 0.2s;
+  }
+  .ebook-card:hover { border-color: var(--accent); }
+  .ebook-card .ebook-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--accent2);
+    margin-bottom: 4px;
+  }
+  .ebook-card .ebook-desc {
+    font-size: 0.72rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .ebook-card .ebook-cta {
+    margin-top: 8px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .sidebar-ad {
+    background: rgba(6,182,212,0.05);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 20px 12px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+  .sidebar-ad strong { color: var(--accent2); display: block; margin-bottom: 4px; }
+  .sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.8rem;
+    border-bottom: 1px solid var(--border);
+    transition: color 0.2s;
+  }
+  .sidebar-link:last-child { border-bottom: none; }
+  .sidebar-link:hover { color: var(--accent2); }
+  .sidebar-link .icon { font-size: 1rem; }
+  footer {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 0.72rem;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  footer a { color: var(--accent2); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+  @media (max-width: 768px) {
+    .main-layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .panels { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  }
+</style>
 </head>
 <body>
-  <header>
-    <div class="header-content">
-      <div class="logo"><span class="logo-icon">🔍</span><h1>Code Diff Highlighter</h1></div>
-      <div class="controls">
-        <div class="control-group"><label for="algorithm">Algorithm:</label><select id="algorithm"><option value="myers">Myers (Default)</option><option value="patience">Patience (Moved Blocks)</option><option value="histogram">Histogram (Large Files)</option></select></div>
-        <button class="primary" onclick="computeDiff()">Compare Code</button>
-        <button onclick="clearAll()">Clear All</button>
+
+<header>
+  <div style="display:flex;align-items:center;gap:12px">
+    <h1>JSON → TypeScript</h1>
+    <span class="badge">FREE TOOL</span>
+  </div>
+  <div class="ad-banner">
+    📚 <span>TypeScript Course</span> — Level up your dev skills · <a href="#" style="color:var(--accent2)">Learn more →</a>
+  </div>
+</header>
+
+<div class="main-layout">
+  <div class="converter-area">
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">JSON Input</span>
+          <button class="btn outline" onclick="clearInput()">Clear</button>
+        </div>
+        <textarea id="jsonInput" placeholder="Paste your JSON here, e.g.:
+
+{
+  &quot;name&quot;: &quot;John&quot;,
+  &quot;age&quot;: 30,
+  &quot;active&quot;: true,
+  &quot;tags&quot;: [&quot;dev&quot;, &quot;typescript&quot;],
+  &quot;address&quot;: {
+    &quot;city&quot;: &quot;Bucharest&quot;,
+    &quot;zip&quot;: &quot;010101&quot;
+  }
+}" spellcheck="false"></textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">TypeScript Output</span>
+          <div style="display:flex;gap:6px">
+            <button class="btn outline" id="copyBtn" onclick="copyOutput()">Copy</button>
+            <button class="btn green" id="downloadBtn" onclick="downloadOutput()">↓ Download</button>
+          </div>
+        </div>
+        <div class="output-wrapper" id="output"></div>
       </div>
     </div>
-  </header>
-  <main>
-    <section class="editor-section">
-      <div class="editor-panel">
-        <div class="editor-header"><span class="editor-title"><span>📄</span> Original Code</span><select class="lang-select" id="lang1"><option value="plaintext">Plain Text</option><option value="javascript">JavaScript</option><option value="typescript">TypeScript</option><option value="python">Python</option><option value="java">Java</option><option value="cpp">C++</option><option value="c">C</option><option value="csharp">C#</option><option value="go">Go</option><option value="rust">Rust</option><option value="ruby">Ruby</option><option value="php">PHP</option><option value="swift">Swift</option><option value="kotlin">Kotlin</option><option value="html">HTML</option><option value="css">CSS</option><option value="sql">SQL</option><option value="bash">Bash</option><option value="json">JSON</option><option value="xml">XML</option><option value="yaml">YAML</option><option value="markdown">Markdown</option></select></div>
-        <textarea id="code1" placeholder="Paste your original code here...">function greet(name) {
-  console.log("Hello, " + name);
-}</textarea>
+    <div class="error-msg" id="errorMsg"></div>
+    <div class="options-bar">
+      <div class="option-group">
+        <label>Output:</label>
+        <select class="option-select" id="typeKind" onchange="convert()">
+          <option value="interface">interface</option>
+          <option value="type">type</option>
+        </select>
       </div>
-      <div class="editor-panel">
-        <div class="editor-header"><span class="editor-title"><span>📄</span> Modified Code</span><select class="lang-select" id="lang2"><option value="plaintext">Plain Text</option><option value="javascript" selected>JavaScript</option><option value="typescript">TypeScript</option><option value="python">Python</option><option value="java">Java</option><option value="cpp">C++</option><option value="c">C</option><option value="csharp">C#</option><option value="go">Go</option><option value="rust">Rust</option><option value="ruby">Ruby</option><option value="php">PHP</option><option value="swift">Swift</option><option value="kotlin">Kotlin</option><option value="html">HTML</option><option value="css">CSS</option><option value="sql">SQL</option><option value="bash">Bash</option><option value="json">JSON</option><option value="xml">XML</option><option value="yaml">YAML</option><option value="markdown">Markdown</option></select></div>
-        <textarea id="code2" placeholder="Paste your modified code here...">function greet(name) {
-  console.log("Hello, " + name + "!");
-  console.log("Welcome to our app");
-}</textarea>
+      <div class="option-group">
+        <label>Root name:</label>
+        <select class="option-select" id="rootName" onchange="convert()">
+          <option value="Root">Root</option>
+          <option value="MyObject">MyObject</option>
+          <option value="Data">Data</option>
+          <option value="Response">Response</option>
+          <option value="Config">Config</option>
+        </select>
       </div>
-    </section>
-    <div class="actions"><button class="primary" onclick="computeDiff()">🔍 Compare Code</button><button onclick="swapCode()">⇄ Swap</button><button onclick="clearAll()">🗑️ Clear</button></div>
-    <div class="stats-panel">
-      <div class="stat added"><span class="stat-icon">➕</span><div><div class="stat-value" id="linesAdded">0</div><div class="stat-label">Lines Added</div></div></div>
-      <div class="stat removed"><span class="stat-icon">➖</span><div><div class="stat-value" id="linesRemoved">0</div><div class="stat-label">Lines Removed</div></div></div>
-      <div class="stat changed"><span class="stat-icon">🔄</span><div><div class="stat-value" id="linesChanged">0</div><div class="stat-label">Lines Changed</div></div></div>
-      <div class="stat similarity"><span class="stat-icon">📊</span><div><div class="stat-value" id="similarity">0%</div><div class="stat-label">Similarity</div></div></div>
+      <div class="option-group">
+        <div class="toggle" id="toggleExport" onclick="toggleOpt('toggleExport','exportKeyword')"></div>
+        <label onclick="toggleOpt('toggleExport','exportKeyword')">export</label>
+      </div>
+      <div class="option-group">
+        <div class="toggle" id="toggleStrictNull" onclick="toggleOpt('toggleStrictNull','strictNull')"></div>
+        <label onclick="toggleOpt('toggleStrictNull','strictNull')">strictNull</label>
+      </div>
+      <div class="option-group">
+        <div class="toggle" id="togglePartial" onclick="toggleOpt('togglePartial','partial')"></div>
+        <label onclick="toggleOpt('togglePartial','partial')">Partial&lt;&gt;</label>
+      </div>
+      <div class="option-group">
+        <div class="toggle" id="toggleReadonly" onclick="toggleOpt('toggleReadonly','readonly')"></div>
+        <label onclick="toggleOpt('toggleReadonly','readonly')">readonly</label>
+      </div>
+      <div class="option-group">
+        <div class="toggle" id="toggleQuotes" onclick="toggleOpt('toggleQuotes','quotes')"></div>
+        <label onclick="toggleOpt('toggleQuotes','quotes')">key quotes</label>
+      </div>
     </div>
-    <section class="diff-section" id="diffSection">
-      <div class="diff-header"><span class="diff-title">📊 Diff View — Side by Side</span><span style="font-size: 0.75rem; color: var(--text-secondary);">Character-level highlighting enabled</span></div>
-      <div class="diff-container"><div class="diff-panel" id="diff1" onscroll="syncScroll(this)"></div><div class="diff-panel" id="diff2" onscroll="syncScroll(this)"></div></div>
-    </section>
-    <section class="output-section" id="outputSection">
-      <div class="output-tabs"><button class="output-tab active" onclick="showTab('embed')">Embed Code</button><button class="output-tab" onclick="showTab('html')">HTML Output</button></div>
-      <div class="output-content active" id="tab-embed"><p style="margin-bottom: 0.5rem; font-size: 0.875rem; color: var(--text-secondary);">Copy this code to embed the diff view:</p><textarea class="embed-code" id="embedCode" readonly></textarea></div>
-      <div class="output-content" id="tab-html"><p style="margin-bottom: 0.5rem; font-size: 0.875rem; color: var(--text-secondary);">Generated HTML diff output:</p><pre><code id="htmlOutput"></code></pre></div>
-    </section>
-  </main>
-  <footer>
-    <p>Built for developers who care about code quality ✨</p>
-    <p style="margin-top: 0.5rem;"><a href="https://garconai93.github.io/CodeDiffHighlighter/" target="_blank">Live Demo</a> · <a href="https://github.com/garconai93/CodeDiffHighlighter" target="_blank">GitHub</a> · <a href="https://gumroad.com/l/code-review-best-practices" target="_blank">📖 eBook: Code Review Best Practices 2026</a></p>
-  </footer>
-  <script>
-    const DiffAlgorithms = {
-      myers: (oldLines, newLines) => {
-        const result = [];
-        const lcs = longestCommonSubsequence(oldLines, newLines);
-        let oldIdx = 0, newIdx = 0, lcsIdx = 0;
-        while (oldIdx < oldLines.length || newIdx < newLines.length) {
-          if (lcsIdx < lcs.length) {
-            while (oldIdx < oldLines.length && oldLines[oldIdx] !== lcs[lcsIdx]) { result.push({ type: 'removed', old: oldLines[oldIdx], new: null, line: oldIdx + 1 }); oldIdx++; }
-            while (newIdx < newLines.length && newLines[newIdx] !== lcs[lcsIdx]) { result.push({ type: 'added', old: null, new: newLines[newIdx], line: newIdx + 1 }); newIdx++; }
-            result.push({ type: 'unchanged', old: oldLines[oldIdx], new: newLines[newIdx], line: oldIdx + 1 }); oldIdx++; newIdx++; lcsIdx++;
-          } else {
-            while (oldIdx < oldLines.length) { result.push({ type: 'removed', old: oldLines[oldIdx], new: null, line: oldIdx + 1 }); oldIdx++; }
-            while (newIdx < newLines.length) { result.push({ type: 'added', old: null, new: newLines[newIdx], line: newIdx + 1 }); newIdx++; }
-          }
-        }
-        return result;
-      },
-      patience: (oldLines, newLines) => {
-        const oldUnique = findUniqueLines(oldLines), newUnique = findUniqueLines(newLines);
-        const common = oldUnique.filter(line => newUnique.includes(line));
-        if (common.length < 2) return DiffAlgorithms.myers(oldLines, newLines);
-        const result = [], oldMap = buildLineMap(oldLines), newMap = buildLineMap(newLines);
-        let oldIdx = 0, newIdx = 0;
-        const oldMatched = new Set(), newMatched = new Set();
-        common.forEach(line => {
-          const oldPositions = oldMap.get(line) || [], newPositions = newMap.get(line) || [];
-          for (const op of oldPositions) {
-            for (const np of newPositions) {
-              if (!oldMatched.has(op) && !newMatched.has(np)) {
-                while (oldIdx < op) { if (!oldMatched.has(oldIdx)) result.push({ type: 'removed', old: oldLines[oldIdx], new: null, line: oldIdx + 1 }); oldIdx++; }
-                while (newIdx < np) { if (!newMatched.has(newIdx)) result.push({ type: 'added', old: null, new: newLines[newIdx], line: newIdx + 1 }); newIdx++; }
-                result.push({ type: 'unchanged', old: oldLines[op], new: newLines[np], line: op + 1 }); oldMatched.add(op); newMatched.add(np); oldIdx = op + 1; newIdx = np + 1; break;
-              }
-            }
-          }
-        });
-        while (oldIdx < oldLines.length) { if (!oldMatched.has(oldIdx)) result.push({ type: 'removed', old: oldLines[oldIdx], new: null, line: oldIdx + 1 }); oldIdx++; }
-        while (newIdx < newLines.length) { if (!newMatched.has(newIdx)) result.push({ type: 'added', old: null, new: newLines[newIdx], line: newIdx + 1 }); newIdx++; }
-        return result;
-      },
-      histogram: (oldLines, newLines) => {
-        const result = []; const oldUsed = new Set(); const newUsed = new Set();
-        let oldIdx = 0, newIdx = 0;
-        while (oldIdx < oldLines.length && newIdx < newLines.length) {
-          if (oldLines[oldIdx] === newLines[newIdx]) { result.push({ type: 'unchanged', old: oldLines[oldIdx], new: newLines[newIdx], line: oldIdx + 1 }); oldUsed.add(oldIdx); newUsed.add(newIdx); oldIdx++; newIdx++; }
-          else {
-            let found = false;
-            for (let ni = newIdx + 1; ni < newLines.length && ni < newIdx + 10; ni++) { if (oldLines[oldIdx] === newLines[ni] && !newUsed.has(ni)) { while (newIdx < ni) { result.push({ type: 'added', old: null, new: newLines[newIdx], line: newIdx + 1 }); newIdx++; } newUsed.add(ni); found = true; break; } }
-            if (!found) { for (let oi = oldIdx + 1; oi < oldLines.length && oi < oldIdx + 10; oi++) { if (newLines[newIdx] === oldLines[oi] && !oldUsed.has(oi)) { while (oldIdx < oi) { result.push({ type: 'removed', old: oldLines[oldIdx], new: null, line: oldIdx + 1 }); oldIdx++; } oldUsed.add(oi); found = true; break; } } }
-            if (!found) { result.push({ type: 'removed', old: oldLines[oldIdx], new: null, line: oldIdx + 1 }); oldIdx++; }
-          }
-        }
-        while (oldIdx < oldLines.length) { result.push({ type: 'removed', old: oldLines[oldIdx], new: null, line: oldIdx + 1 }); oldIdx++; }
-        while (newIdx < newLines.length) { result.push({ type: 'added', old: null, new: newLines[newIdx], line: newIdx + 1 }); newIdx++; }
-        return result;
+  </div>
+
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <h3>📖 eBook</h3>
+      <a class="ebook-card" href="https://garconai93.gumroad.com/l/ts-devs-2026" target="_blank" rel="noopener">
+        <div class="ebook-title">TypeScript for JS Devs 2026</div>
+        <div class="ebook-desc">De la <code>any</code> la strict types. Ghid practic 2026.</div>
+        <div class="ebook-cta">Get it on Gumroad →</div>
+      </a>
+    </div>
+    <div class="sidebar-section">
+      <h3>🛠 Tools & Resources</h3>
+      <a class="sidebar-link" href="https://marketplace.visualstudio.com/items?itemName=garconai.ts-helper" target="_blank" rel="noopener">
+        <span class="icon">🔌</span> VS Code Extension
+      </a>
+      <a class="sidebar-link" href="https://www.typescriptlang.org/docs/" target="_blank" rel="noopener">
+        <span class="icon">📘</span> TypeScript Docs
+      </a>
+      <a class="sidebar-link" href="https://github.com/garconai93" target="_blank" rel="noopener">
+        <span class="icon">💻</span> More on GitHub
+      </a>
+    </div>
+    <div class="sidebar-section" style="flex:1">
+      <h3>📢 Sponsored</h3>
+      <div class="sidebar-ad">
+        <strong>TypeScript Pro Course</strong>
+        Master strict typing, generics & advanced patterns in 2026.<br><br>
+        <a href="#" style="color:var(--accent);font-weight:600">View Course →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span>JSON → TypeScript Interface Converter · Built for devs 🚀</span>
+  <span><a href="https://garconai93.gumroad.com/l/ts-devs-2026" target="_blank" rel="noopener">📖 eBook</a> · <a href="https://github.com/garconai93/json-to-typescript" target="_blank" rel="noopener">GitHub</a></span>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let state = { exportKeyword: false, strictNull: false, partial: false, readonly: false, quotes: false };
+
+function toggleOpt(toggleId, stateKey) {
+  const t = $(toggleId);
+  state[stateKey] = !state[stateKey];
+  t.classList.toggle('active', state[stateKey]);
+  convert();
+}
+
+function getType(value) {
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'array';
+  return typeof value;
+}
+
+function getArrayElementType(arr) {
+  if (!arr.length) return 'unknown';
+  const types = new Set(arr.map(v => getType(v)));
+  if (types.size === 1) {
+    const t = getType(arr[0]);
+    if (t === 'array') return getArrayElementType(arr[0]) + '[]';
+    if (t === 'object') {
+      const iface = buildInterface('ArrayElement', arr[0]);
+      return iface + '[]';
+    }
+    return t;
+  }
+  const unionTypes = [...types].map(t => {
+    if (t === 'object') return buildInterface('ArrayElement', arr[0]);
+    if (t === 'array') return 'unknown[]';
+    return t;
+  });
+  return unionTypes.join(' | ');
+}
+
+function buildInterface(name, obj, indent = 0) {
+  const pad = '  '.repeat(indent);
+  const innerPad = '  '.repeat(indent + 1);
+  const prefix = state.exportKeyword ? 'export ' : '';
+  const kind = $('typeKind').value;
+  const open = kind === 'interface'
+    ? `${prefix}interface ${name} {`
+    : `${prefix}type ${name} = {`;
+  const close = kind === 'interface' ? `${pad}}` : `${pad}}`;
+  const lines = [open];
+  for (const [key, value] of Object.entries(obj)) {
+    const keyStr = state.quotes ? `"${key}"` : key;
+    const roPrefix = state.readonly ? 'readonly ' : '';
+    const safeKey = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? key : `"${key}"`;
+    const displayKey = state.quotes ? `"${key}"` : safeKey;
+    const type = getType(value);
+    let typeStr = '';
+    if (type === 'null') {
+      typeStr = state.strictNull ? 'null' : 'null';
+    } else if (type === 'string') {
+      typeStr = 'string';
+    } else if (type === 'number') {
+      typeStr = 'number';
+    } else if (type === 'boolean') {
+      typeStr = 'boolean';
+    } else if (type === 'array') {
+      typeStr = getArrayElementType(value);
+    } else if (type === 'object') {
+      const nested = buildInterface(capitalize(key), value, indent + 1);
+      typeStr = nested.split('\n').slice(1, -1).join('\n');
+      lines.push(`${innerPad}${roPrefix}${displayKey}: {`);
+      const nestedLines = nested.split('\n').slice(1, -1);
+      lines.push(...nestedLines.map(l => '  ' + l));
+      lines.push(`${innerPad}};`);
+      continue;
+    }
+    lines.push(`${innerPad}${roPrefix}${displayKey}: ${typeStr};`);
+  }
+  lines.push(close);
+  return lines.join('\n');
+}
+
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function getRootName() {
+  return $('rootName').value || 'Root';
+}
+
+function convert() {
+  const input = $('jsonInput').value.trim();
+  const output = $('output');
+  const errorMsg = $('errorMsg');
+  if (!input) { output.innerHTML = ''; errorMsg.classList.remove('show'); return; }
+  try {
+    const parsed = JSON.parse(input);
+    const name = getRootName();
+    let code = buildInterface(name, parsed);
+    if (state.partial) {
+      const kind = $('typeKind').value;
+      const prefix = state.exportKeyword ? 'export ' : '';
+      if (kind === 'interface') {
+        code = `${prefix}type ${name} = Partial<${name}>;\n\n` + code;
+      } else {
+        code = `${prefix}type ${name} = Partial<${name}>;\n\n` + code;
       }
-    };
-    function longestCommonSubsequence(a, b) {
-      const m = a.length, n = b.length, dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
-      for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
-      const lcs = []; let i = m, j = n;
-      while (i > 0 && j > 0) { if (a[i - 1] === b[j - 1]) { lcs.unshift(a[i - 1]); i--; j--; } else if (dp[i - 1][j] > dp[i][j - 1]) i--; else j--; }
-      return lcs;
     }
-    function findUniqueLines(lines) { const counts = new Map(); lines.forEach(line => counts.set(line, (counts.get(line) || 0) + 1)); return lines.filter(line => counts.get(line) === 1); }
-    function buildLineMap(lines) { const map = new Map(); lines.forEach((line, idx) => { if (!map.has(line)) map.set(line, []); map.get(line).push(idx); }); return map; }
-    function charDiff(oldLine, newLine) {
-      if (!oldLine) return { markedNew: newLine, markedOld: null };
-      if (!newLine) return { markedNew: null, markedOld: oldLine };
-      const oldChars = oldLine.split(''), newChars = newLine.split(''), resultOld = [], resultNew = [];
-      const lcs = longestCommonSubsequence(oldChars, newChars);
-      let oi = 0, ni = 0, li = 0;
-      while (oi < oldChars.length || ni < newChars.length) {
-        if (li < lcs.length) {
-          while (oi < oldChars.length && oldChars[oi] !== lcs[li]) { resultOld.push('<span class="char-removed">' + escapeHtml(oldChars[oi]) + '</span>'); oi++; }
-          while (ni < newChars.length && newChars[ni] !== lcs[li]) { resultNew.push('<span class="char-added">' + escapeHtml(newChars[ni]) + '</span>'); ni++; }
-          if (oi < oldChars.length && ni < newChars.length) { resultOld.push(escapeHtml(oldChars[oi])); resultNew.push(escapeHtml(newChars[ni])); oi++; ni++; li++; }
-        } else {
-          while (oi < oldChars.length) { resultOld.push('<span class="char-removed">' + escapeHtml(oldChars[oi]) + '</span>'); oi++; }
-          while (ni < newChars.length) { resultNew.push('<span class="char-added">' + escapeHtml(newChars[ni]) + '</span>'); ni++; }
-        }
-      }
-      return { markedOld: resultOld.join(''), markedNew: resultNew.join('') };
-    }
-    function escapeHtml(text) { const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
-    function computeDiff() {
-      const code1 = document.getElementById('code1').value, code2 = document.getElementById('code2').value, algorithm = document.getElementById('algorithm').value;
-      const oldLines = code1.split('\n'), newLines = code2.split('\n'), diff = DiffAlgorithms[algorithm](oldLines, newLines);
-      let linesAdded = 0, linesRemoved = 0, linesChanged = 0;
-      const diff1Html = [], diff2Html = [];
-      let lineNum1 = 1, lineNum2 = 1;
-      diff.forEach(item => {
-        if (item.type === 'unchanged') { diff1Html.push('<div class="diff-line"><span class="line-number">' + lineNum1 + '</span><span class="line-content">' + escapeHtml(item.old) + '</span></div>'); diff2Html.push('<div class="diff-line"><span class="line-number">' + lineNum2 + '</span><span class="line-content">' + escapeHtml(item.new) + '</span></div>'); lineNum1++; lineNum2++; }
-        else if (item.type === 'removed') { diff1Html.push('<div class="diff-line removed"><span class="line-number">' + lineNum1 + '</span><span class="line-content">' + escapeHtml(item.old) + '</span></div>'); diff2Html.push('<div class="diff-line removed"><span class="line-number">-</span><span class="line-content"></span></div>'); linesRemoved++; lineNum1++; }
-        else if (item.type === 'added') { diff1Html.push('<div class="diff-line added"><span class="line-number">-</span><span class="line-content"></span></div>'); diff2Html.push('<div class="diff-line added"><span class="line-number">' + lineNum2 + '</span><span class="line-content">' + escapeHtml(item.new) + '</span></div>'); linesAdded++; lineNum2++; }
-      });
-      document.getElementById('diff1').innerHTML = diff1Html.join('');
-      document.getElementById('diff2').innerHTML = diff2Html.join('');
-      document.getElementById('outputSection').style.display = 'block';
-      document.getElementById('linesAdded').textContent = linesAdded;
-      document.getElementById('linesRemoved').textContent = linesRemoved;
-      document.getElementById('linesChanged').textContent = linesChanged;
-      const totalLines = Math.max(oldLines.length, newLines.length), unchanged = totalLines - linesAdded - linesRemoved - linesChanged, similarity = totalLines > 0 ? Math.round((unchanged / totalLines) * 100) : 100;
-      document.getElementById('similarity').textContent = similarity + '%';
-      const embedCode = '<!-- Code Diff Highlighter Embed -->\n<iframe src="https://garconai93.github.io/CodeDiffHighlighter/embed?o=' + encodeURIComponent(code1) + '&n=' + encodeURIComponent(code2) + '&a=' + algorithm + '" width="100%" height="500" frameborder="0"></iframe>';
-      document.getElementById('embedCode').value = embedCode;
-      document.getElementById('htmlOutput').textContent = '<div class="code-diff">Added: ' + linesAdded + ' | Removed: ' + linesRemoved + ' | Similarity: ' + similarity + '%</div>';
-    }
-    function syncScroll(source) { const target = source === document.getElementById('diff1') ? document.getElementById('diff2') : document.getElementById('diff1'); target.scrollTop = source.scrollTop; target.scrollLeft = source.scrollLeft; }
-    function swapCode() { const t = document.getElementById('code1').value; document.getElementById('code1').value = document.getElementById('code2').value; document.getElementById('code2').value = t; }
-    function clearAll() { document.getElementById('code1').value = ''; document.getElementById('code2').value = ''; document.getElementById('diff1').innerHTML = ''; document.getElementById('diff2').innerHTML = ''; document.getElementById('linesAdded').textContent = '0'; document.getElementById('linesRemoved').textContent = '0'; document.getElementById('linesChanged').textContent = '0'; document.getElementById('similarity').textContent = '0%'; document.getElementById('outputSection').style.display = 'none'; }
-    function showTab(tab) { document.querySelectorAll('.output-tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('.output-content').forEach(c => c.classList.remove('active')); document.querySelector('.output-tab[onclick="showTab(\'' + tab + '\')"]').classList.add('active'); document.getElementById('tab-' + tab).classList.add('active'); }
-    document.addEventListener('DOMContentLoaded', () => { computeDiff(); });
-  </script>
+    output.innerHTML = highlight(code);
+    errorMsg.classList.remove('show');
+  } catch (e) {
+    errorMsg.textContent = '❌ Invalid JSON: ' + e.message;
+    errorMsg.classList.add('show');
+    output.innerHTML = '';
+  }
+}
+
+function highlight(code) {
+  return code
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/(\/\*.*?\*\/)/g, '<span class="com">$1</span>')
+    .replace(/\b(export|interface|type|readonly)\b/g, '<span class="kwd">$1</span>')
+    .replace(/\b(string|number|boolean|null|unknown|any|void|never|object)\b/g, '<span class="typ">$1</span>')
+    .replace(/\b(true|false)\b/g, '<span class="bool">$1</span>')
+    .replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>')
+    .replace(/(".*?")/g, '<span class="str">$1</span>')
+    .replace(/(:)/g, '<span class="op">$1</span>');
+}
+
+function clearInput() {
+  $('jsonInput').value = '';
+  $('output').innerHTML = '';
+  $('errorMsg').classList.remove('show');
+}
+
+function copyOutput() {
+  const output = $('output').textContent;
+  if (!output) return;
+  navigator.clipboard.writeText(output).then(() => {
+    const btn = $('copyBtn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+function downloadOutput() {
+  const code = $('output').textContent;
+  if (!code) return;
+  const blob = new Blob([code], { type: 'text/typescript' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'types.ts';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+$('jsonInput').addEventListener('input', convert);
+$('typeKind').addEventListener('change', convert);
+$('rootName').addEventListener('change', convert);
+
+// Live example
+$('jsonInput').value = `{
+  "id": 1,
+  "name": "Alice",
+  "email": "alice@example.com",
+  "active": true,
+  "score": 98.5,
+  "tags": ["typescript", "javascript"],
+  "address": {
+    "city": "Bucharest",
+    "country": "Romania"
+  },
+  "friends": [
+    { "name": "Bob", "age": 28 }
+  ]
+}`;
+convert();
+</script>
 </body>
 </html>
